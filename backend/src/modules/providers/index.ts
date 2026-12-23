@@ -1,0 +1,28 @@
+import { transaction } from "../../db/index.ts";
+export function dashboard(search: string, service: number, page: number) {
+  return transaction(async (db) => {
+    await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const providers = (
+      await db.query(`SELECT p.id,name,active,subscribed,10 AS quota,
+  10-CASE WHEN period<date_trunc('month',current_date) THEN 0 ELSE used END AS remaining,
+  ARRAY(SELECT service FROM eligibility WHERE provider=p.id ORDER BY service) AS services,
+  (SELECT count(*)::int FROM assignments WHERE provider=p.id) AS total
+  FROM providers p ORDER BY p.id`)
+    ).rows;
+    const leads = (
+      await db.query(
+        `WITH ranked AS (
+ SELECT a.provider,l.*,a.received,row_number() OVER(PARTITION BY provider ORDER BY received DESC,l.id DESC) AS position,
+ count(*) OVER(PARTITION BY provider) AS matches
+ FROM assignments a JOIN leads l ON a.lead=l.id WHERE ($1::int=0 OR service=$1)
+ AND concat_ws(' ',name,mobile,city,description) ILIKE '%'||$2||'%')
+ SELECT * FROM ranked WHERE position BETWEEN $3::int AND $4::int ORDER BY position`,
+        [service, search, (page - 1) * 10 + 1, page * 10],
+      )
+    ).rows;
+    return providers.map((p) => ({
+      ...p,
+      leads: leads.filter((l) => l.provider === p.id),
+    }));
+  });
+}
