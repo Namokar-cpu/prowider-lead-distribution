@@ -60,6 +60,8 @@ export default function Dashboard() {
                 service: String(service),
                 page: String(page),
               }),
+            undefined,
+            token,
           );
           if (active) {
             set(result);
@@ -264,7 +266,9 @@ export default function Dashboard() {
             <Search />
             <input
               aria-label="Search leads"
-              placeholder="Search provider leads"
+              placeholder={
+                token ? "Search provider leads" : "Search by lead ID"
+              }
               maxLength={100}
               type="search"
               value={query}
@@ -303,10 +307,14 @@ export default function Dashboard() {
                 <h2>{lead.name}</h2>
                 <span className="badge">{lead.status}</span>
                 <p>
-                  <Phone /> {lead.mobile}
+                  <Phone /> {lead.mobile || "Unlock to see customer details"}
                 </p>
                 <p>
-                  <MapPin /> {lead.city}
+                  {lead.city && (
+                    <>
+                      <MapPin /> {lead.city}
+                    </>
+                  )}
                 </p>
                 <p>{lead.description}</p>
                 <p>
@@ -425,7 +433,7 @@ export default function Dashboard() {
                   </div>
                   <div className="row">
                     <span>
-                      Service {l.service} · {l.city}
+                      Service {l.service} {l.city && " · " + l.city}
                     </span>
                     <span>
                       {l.status} <ArrowUpRight />

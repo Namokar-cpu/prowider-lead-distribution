@@ -159,10 +159,23 @@ test("isolated PostgreSQL allocation and recovery", async (t) => {
   );
   assert.equal((await post("test/notify", failure)).status, 409);
   const dashboard = await (
-    await fetch(api + "dashboard?service=3&search=Demo")
+    await fetch(api + "dashboard?service=3&search=Demo", {
+      headers: { "x-test-key": "test" },
+    })
   ).json();
   assert.equal(dashboard.length, 8);
   assert.equal(dashboard[0].leads.length, 1);
+  assert.equal(dashboard[0].leads[0].name, "Demo");
+  const publicRows = await (await fetch(api + "dashboard?service=3")).json();
+  const item = publicRows[0].leads[0];
+  assert.equal(item.mobile, null);
+  assert.equal(item.description, null);
+  assert.equal(item.city, null);
+  assert.equal(item.name, "Lead #" + item.id);
+  const hiddenSearch = await (
+    await fetch(api + "dashboard?service=3&search=Demo")
+  ).json();
+  assert.equal(hiddenSearch[0].leads.length, 0);
   await pool.query("update providers set active=false where id=5");
   const blocked = await (
     await post("leads", { ...data, mobile: "8000000000", service: 2 })

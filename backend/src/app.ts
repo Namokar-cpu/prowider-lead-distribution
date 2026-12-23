@@ -79,6 +79,10 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
         .parse(Number(q.get("service") || 0)),
       id.max(100000).parse(Number(q.get("page") || 1)),
       q.get("overview") === "1",
+      matches(
+        process.env.TEST_ACCESS_KEY || "",
+        String(req.headers["x-test-key"] || ""),
+      ),
     );
   if (key === "POST /api/leads")
     return finish(await submit(JSON.parse(await body(req))));
