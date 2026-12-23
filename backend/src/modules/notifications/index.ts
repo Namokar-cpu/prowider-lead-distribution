@@ -28,7 +28,7 @@ export async function deliver(
       `UPDATE notifications n SET attempts=n.attempts+1,status='sending',updated=now()
  FROM leads l WHERE l.id=n.lead AND n.id=$1 AND (n.status IN ('queued','failed') OR
  (n.status='sending' AND n.updated < now()-interval '2 minutes'))
- RETURNING n.*,l.service,l.created,l.synthetic`,
+ RETURNING n.*,l.service,l.created,l.synthetic,(SELECT email FROM providers WHERE id=n.provider) AS destination`,
       [id],
     );
     if (!result.rowCount) throw new HttpError(409, "Notification unavailable");
@@ -38,7 +38,7 @@ export async function deliver(
     error: string | null = null;
   if (fail) error = "Simulated delivery failure";
   else if (process.env.EMAIL_MODE === "resend" && !job.synthetic) {
-    const to = recipient(job.provider);
+    const to = job.destination || recipient(job.provider);
     const from = process.env.EMAIL_FROM;
     if (
       !process.env.RESEND_API_KEY ||
@@ -106,3 +106,4 @@ export async function flush(lead: number, fail = false) {
   );
   await Promise.allSettled(ids.map((row) => deliver(row.id)));
 }
+

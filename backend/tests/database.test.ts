@@ -1,3 +1,4 @@
+import { testOperations } from "./operations.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import EmbeddedPostgres from "embedded-postgres";
@@ -120,6 +121,11 @@ test("isolated PostgreSQL allocation and recovery", async (t) => {
     (await pool.query("select used from providers where id=1")).rows[0].used,
     1,
   );
+  const oldest = (
+    await pool.query(
+      "SELECT id FROM leads WHERE reason IS NOT NULL ORDER BY created,id LIMIT 4",
+    )
+  ).rows;
   assert.deepEqual(
     await (
       await post("test/payment", { provider: 1, mode: "duplicate" })
@@ -128,8 +134,17 @@ test("isolated PostgreSQL allocation and recovery", async (t) => {
   );
   assert.equal(
     (await pool.query("select used from providers where id=1")).rows[0].used,
-    0,
+    4,
   );
+  assert.deepEqual(
+    (
+      await pool.query(
+        "SELECT lead AS id FROM activity WHERE kind='allocation.recovered' AND detail->>'source'='automatic' ORDER BY id",
+      )
+    ).rows,
+    oldest,
+  );
+  await pool.query("UPDATE providers SET used=0 WHERE id BETWEEN 2 AND 4");
   const generated = await (
     await post("test/generate", { count: 1, service: 3, fail: true })
   ).json();
@@ -228,4 +243,6 @@ test("isolated PostgreSQL allocation and recovery", async (t) => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+  process.env.EMAIL_MODE = "simulate";
+  await testOperations(api, blocked.id);
 });

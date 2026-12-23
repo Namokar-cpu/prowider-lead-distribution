@@ -1,3 +1,4 @@
+import { onCapacity } from "../operations/recovery.ts";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { transaction, HttpError } from "../../db/index.ts";
@@ -36,7 +37,8 @@ export async function webhook(raw: string, signature: string) {
       outcome: z.enum(["success", "failed"]),
     })
     .parse(JSON.parse(raw));
-  return transaction(async (db) => {
+  let renewed: number | undefined;
+  const result = await transaction(async (db) => {
     const p = (
       await db.query("SELECT * FROM payments WHERE id=$1 FOR UPDATE", [payment])
     ).rows[0];
@@ -55,6 +57,9 @@ export async function webhook(raw: string, signature: string) {
         "UPDATE providers SET used=0,period=date_trunc('month',current_date),subscribed=true,active=true WHERE id=$1",
         [p.provider],
       );
+    if (outcome === "success") renewed = p.provider;
     return { duplicate: false, outcome };
   });
+  if (renewed) await onCapacity(renewed);
+  return result;
 }

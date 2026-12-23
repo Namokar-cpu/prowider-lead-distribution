@@ -15,6 +15,9 @@ export async function migrate(
     await client.query(
       await readFile(new URL("./schema.sql", import.meta.url), "utf8"),
     );
+    await client.query(
+      await readFile(new URL("./operations.sql", import.meta.url), "utf8"),
+    );
   } finally {
     await client.end();
   }
@@ -42,4 +45,3 @@ export class HttpError extends Error {
     this.status = status;
   }
 }
-

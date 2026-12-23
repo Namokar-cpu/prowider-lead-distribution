@@ -24,7 +24,7 @@ export function submit(input: unknown, synthetic = false) {
     return allocate(db, rows[0].id, service);
   });
 }
-export function retry(id: number) {
+export function retry(id: number, source = "manual") {
   return transaction(async (db) => {
     const { rows } = await db.query(
       "SELECT service,reason FROM leads WHERE id=$1 FOR UPDATE",
@@ -32,10 +32,15 @@ export function retry(id: number) {
     );
     if (!rows[0]?.reason)
       throw new HttpError(409, "No pending lead with this ID");
-    return allocate(db, id, rows[0].service);
+    return allocate(db, id, rows[0].service, source);
   });
 }
-async function allocate(db: DB, id: number, service: number) {
+async function allocate(
+  db: DB,
+  id: number,
+  service: number,
+  source = "initial",
+) {
   // Serialize each rotation and lock shared providers in the same order across services.
   const cursor = (
     await db.query(
@@ -46,7 +51,7 @@ async function allocate(db: DB, id: number, service: number) {
   const { rows } = await db.query(
     `SELECT p.id,active,mandatory,
    CASE WHEN period<date_trunc('month',current_date) THEN 0 ELSE used END AS used
-   FROM providers p JOIN eligibility e ON p.id=e.provider WHERE service=$1 ORDER BY p.id FOR UPDATE OF p`,
+   FROM providers p JOIN eligibility e ON p.id=e.provider WHERE service=$1 ORDER BY p.id FOR NO KEY UPDATE OF p`,
     [service],
   );
   const fixed = rows.filter((p) => p.mandatory);
@@ -64,6 +69,45 @@ async function allocate(db: DB, id: number, service: number) {
     : providers.length !== 3
       ? "Insufficient eligible providers"
       : null;
+  const detail = {
+    source,
+    service,
+    cursor,
+    reason,
+    providers: reason ? [] : providers,
+    candidates: rows.map((p) => ({
+      provider: p.id,
+      mandatory: p.mandatory,
+      remaining: 10 - p.used,
+      selected: !reason && providers.includes(p.id),
+      explanation: !p.active
+        ? "inactive"
+        : p.used >= 10
+          ? "quota exhausted"
+          : reason
+            ? "allocation pending"
+            : p.mandatory
+              ? "mandatory"
+              : providers.includes(p.id)
+                ? "round robin"
+                : "waiting for rotation",
+    })),
+  };
+  const kind = reason
+    ? "allocation.pending"
+    : source === "initial"
+      ? "allocation.success"
+      : "allocation.recovered";
+  await db.query("INSERT INTO activity(kind,lead,detail) VALUES($1,$2,$3)", [
+    kind,
+    id,
+    detail,
+  ]);
+  if (!reason && source !== "initial")
+    await db.query(
+      "INSERT INTO alerts(event,provider) SELECT a.id,p FROM activity a CROSS JOIN unnest($2::int[]) p WHERE a.lead=$1 AND a.kind='allocation.recovered'",
+      [id, providers],
+    );
   if (reason) {
     await db.query("UPDATE leads SET reason=$2 WHERE id=$1", [id, reason]);
     return { id, reason, providers: [] };

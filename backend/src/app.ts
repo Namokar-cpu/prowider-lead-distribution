@@ -1,3 +1,5 @@
+import { read, write } from "./modules/operations/index.ts";
+import { Csv } from "./modules/operations/reports.ts";
 import { limiter } from "./middleware/limit.ts";
 import { createServer, type IncomingMessage } from "node:http";
 import { randomUUID, randomInt } from "node:crypto";
@@ -81,6 +83,8 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
     )
   )
     throw new HttpError(403, "Test key required");
+  if (req.method === "GET" && pathname.startsWith("/api/ops/"))
+    return read(pathname.slice(9), q);
   if (key === "GET /api/test/status")
     return transaction(async (db) => ({
       email: emailStatus(),
@@ -108,6 +112,8 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
   const input = z
     .record(z.string(), z.unknown())
     .parse(JSON.parse((await body(req)) || "{}"));
+  if (req.method === "POST" && pathname.startsWith("/api/ops/"))
+    return write(pathname.slice(9), input);
   switch (key) {
     case "POST /api/subscribe":
       return subscribe(id.max(8).parse(input.provider));
@@ -180,7 +186,15 @@ export function createApp() {
       return;
     }
     try {
-      res.end(JSON.stringify(await route(req, limit)));
+      const result = await route(req, limit);
+      if (result instanceof Csv) {
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader(
+          "Content-Disposition",
+          "attachment; filename=" + result.filename,
+        );
+        res.end(result.content);
+      } else res.end(JSON.stringify(result));
     } catch (e) {
       if (e instanceof HttpError && e.status === 429)
         res.setHeader("Retry-After", "60");

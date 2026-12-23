@@ -42,3 +42,34 @@ POST bodies are JSON up to 16 KiB. Send x-test-key on protected requests. The pu
 | POST /api/test/notify | Test key | id of retryable notification |
 
 Per minute per client the limits are 30 public lead submissions, 6 test generation requests, 240 reads and 90 other writes. Health is exempt. Errors include an error message and validation failures may include fields. Expect 400 for malformed data, 401 for invalid signatures, 403 for a disallowed origin or test key, 404 for missing resources, 409 for conflicts, 413 for large bodies and 429 with Retry-After for limits.
+
+## Operations API
+
+All /api/ops routes require x-test-key. Never put it into a public environment variable. This shared key provides administrative access across all providers. It does not identify individual users. Use synthetic data on the public dashboard. Run pnpm db:setup before deploying this version to install the additive operations schema. Audit, allocation explanations and alerts begin at installation. They are not reconstructed for older assignments.
+
+### GET /api/ops routes
+
+| Suffix | Query and data |
+|---|---|
+| /analytics | UTC calendar day, week and month counts, pending percentage, quota utilization, provider conversion, services, daily/monthly demand, city breakdowns and rotation spread |
+| /providers | Provider contact details, subscription state, last successful payment creation time and current quota |
+| /leads | Combine lead, provider, service, status, city, search, allocation (assigned or pending), from and to (inclusive UTC YYYY-MM-DD), sort (newest or oldest), page. Matching assignments include status, provider, received and updated timestamps |
+| /activity | Optional lead, provider, kind and page. Examples include status.changed, quota.changed, quota.low, quota.exhausted and payment.success |
+| /decisions | Required lead and optional page. Newest attempt first. Each contains rotation cursor, retry source, candidate eligibility, remaining quota, selection and explanation |
+| /alerts | Optional provider and page. Returns unread count and items. Poll to refresh |
+| /interactions | Optional lead, provider, page and due (today, overdue, upcoming, open, completed). Omit due for the full history including notes |
+| /export | CSV report parameter is leads, provider (requires provider ID), monthly, payments, pending or performance. Lead filters apply to lead-based reports. Payment filters include provider and creation dates. Performance is all-time |
+
+Lists use 25 rows per page starting at 1. CSV exports include all matching rows. City rows with service and month null are totals. A city conversion counts a lead once if any provider converted it. Provider conversion uses individual assignments. Rotation spread is the difference between the highest and lowest lifetime counts for non-mandatory providers of the same service. Availability can affect it.
+
+### POST /api/ops routes
+
+| Suffix | JSON fields |
+|---|---|
+| /provider | provider and at least one of name, active, email, phone. Send null to clear email or phone. Provider email overrides the default notification address |
+| /status | lead, provider, status (new, contacted, interested, follow-up, converted or lost) |
+| /note | lead, provider, note, optional due (ISO timestamp with timezone) |
+| /complete | id of a scheduled interaction |
+| /read | id of an alert |
+
+Renewal and reactivation attempt the oldest pending enquiries for services offered by that provider. A blocked service waits for another capacity change or a manual retry. Notifications are queued in the same transaction as the assignments. Follow-ups are queryable reminders, without background scheduling.
