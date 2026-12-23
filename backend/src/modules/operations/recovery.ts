@@ -4,7 +4,7 @@ import { flush } from "../notifications/index.ts";
 
 // A blocked lead also blocks younger leads for the same service.
 // Re-check under the original allocator locks for every attempt.
-export async function recover(provider: number) {
+export async function recover(provider: number | null) {
   const blocked: number[] = [];
   const recovered: number[] = [];
   while (true) {
@@ -13,7 +13,7 @@ export async function recover(provider: number) {
         (
           await db.query(
             `SELECT l.id,l.service FROM leads l JOIN eligibility e ON l.service=e.service
- WHERE l.reason IS NOT NULL AND e.provider=$1 AND NOT (l.service=ANY($2::int[]))
+ WHERE l.reason IS NOT NULL AND ($1::int IS NULL OR e.provider=$1) AND NOT (l.service=ANY($2::int[]))
  ORDER BY l.created,l.id LIMIT 1`,
             [provider, blocked],
           )

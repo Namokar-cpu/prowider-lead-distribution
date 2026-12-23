@@ -1,3 +1,4 @@
+import { handleJob, configured } from "./jobs.ts";
 import { read, write } from "./modules/operations/index.ts";
 import { Csv } from "./modules/operations/reports.ts";
 import { limiter } from "./middleware/limit.ts";
@@ -58,6 +59,12 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
   if (!pathname.startsWith("/api/")) throw new HttpError(404, "Not found");
   if (!process.env.DATABASE_URL)
     throw new HttpError(503, "Database not configured");
+  if (req.method === "POST" && pathname.startsWith("/api/jobs/"))
+    return handleJob(
+      pathname.slice(10),
+      String(req.headers["upstash-signature"] || ""),
+      await body(req),
+    );
   if (key === "GET /api/dashboard")
     return dashboard(
       z
@@ -88,6 +95,7 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
   if (key === "GET /api/test/status")
     return transaction(async (db) => ({
       email: emailStatus(),
+      schedulerConfigured: configured(),
       deliveryCounts: (
         await db.query(
           "SELECT status,count(*)::int AS count FROM notifications GROUP BY status ORDER BY status",

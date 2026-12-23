@@ -21,15 +21,16 @@ export async function deliver(
   id: number,
   fail = false,
   send: typeof fetch = fetch,
+  expectedAttempts?: number,
 ) {
   // Claim once, then release the database connection before calling Resend.
   const job = await transaction(async (db) => {
     const result = await db.query(
       `UPDATE notifications n SET attempts=n.attempts+1,status='sending',updated=now()
- FROM leads l WHERE l.id=n.lead AND n.id=$1 AND (n.status IN ('queued','failed') OR
+ FROM leads l WHERE l.id=n.lead AND n.id=$1 AND ($2::int IS NULL OR n.attempts=$2) AND (n.status IN ('queued','failed') OR
  (n.status='sending' AND n.updated < now()-interval '2 minutes'))
  RETURNING n.*,l.service,l.created,l.synthetic,(SELECT email FROM providers WHERE id=n.provider) AS destination`,
-      [id],
+      [id, expectedAttempts],
     );
     if (!result.rowCount) throw new HttpError(409, "Notification unavailable");
     return result.rows[0];
@@ -106,4 +107,3 @@ export async function flush(lead: number, fail = false) {
   );
   await Promise.allSettled(ids.map((row) => deliver(row.id)));
 }
-

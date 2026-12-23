@@ -72,4 +72,17 @@ Lists use 25 rows per page starting at 1. CSV exports include all matching rows.
 | /complete | id of a scheduled interaction |
 | /read | id of an alert |
 
-Renewal and reactivation attempt the oldest pending enquiries for services offered by that provider. A blocked service waits for another capacity change or a manual retry. Notifications are queued in the same transaction as the assignments. Follow-ups are queryable reminders, without background scheduling.
+Renewal and reactivation attempt the oldest pending enquiries for services offered by that provider. A blocked service waits for another capacity change or a manual retry. Notifications are queued in the same transaction as the assignments. Scheduled follow-up alerts require the optional QStash setup below.
+
+## QStash background jobs
+
+Set BACKEND_URL to the public HTTPS API origin without /api. Put QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY in the backend runtime and local .env. Keep QSTASH_TOKEN local for provisioning. Use credentials from the same region. Once the signed job handlers are deployed and the protected GET /api/test/status reports schedulerConfigured true, run pnpm jobs:setup in backend. This registers four named schedules in Upstash. Confirm delivery in the QStash console. The flag indicates key presence only.
+
+| Signed POST under /api/jobs | UTC schedule | Result |
+|---|---|---|
+| retries | Every 15 minutes | Up to 15 notifications per run, exponential delay, 5 total automatic attempts, manual retry remains available |
+| pending | Minutes 05 and 35 | Retry oldest eligible pending leads |
+| followups | Minute 10 | One in-app alert per overdue, unfinished follow-up, up to 100 per run |
+| quotas | 00:01 daily | Reset only providers whose month has expired |
+
+These schedules total 169 requests per day before retries. Each callback must have a valid Upstash-Signature for the full target URL and exact request body. Missing signing keys disable processing. Email simulation settings continue to apply.

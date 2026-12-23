@@ -11,9 +11,11 @@
     "test": "node --test tests/*.test.ts",
     "db:setup": "node --env-file-if-exists=.env src/db/index.ts",
     "typecheck": "tsc",
-    "local": "node --env-file=.env src/local.ts"
+    "local": "node --env-file=.env src/local.ts",
+    "jobs:setup": "node --env-file-if-exists=.env src/schedule.ts"
   },
   "dependencies": {
+    "@upstash/qstash": "^2.13.0",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },

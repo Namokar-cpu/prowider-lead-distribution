@@ -1,3 +1,4 @@
+import { checkJobs } from "./jobs.ts";
 import { testOperations } from "./operations.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -245,4 +246,5 @@ test("isolated PostgreSQL allocation and recovery", async (t) => {
   }
   process.env.EMAIL_MODE = "simulate";
   await testOperations(api, blocked.id);
+  await checkJobs(api, pool);
 });
