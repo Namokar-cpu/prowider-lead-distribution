@@ -1,5 +1,10 @@
 import { transaction } from "../../db/index.ts";
-export function dashboard(search: string, service: number, page: number) {
+export function dashboard(
+  search: string,
+  service: number,
+  page: number,
+  overview = false,
+) {
   return transaction(async (db) => {
     await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const providers = (
@@ -12,7 +17,7 @@ export function dashboard(search: string, service: number, page: number) {
     const leads = (
       await db.query(
         `WITH ranked AS (
- SELECT a.provider,l.*,a.received,row_number() OVER(PARTITION BY provider ORDER BY received DESC,l.id DESC) AS position,
+ SELECT a.provider,l.*,a.received,a.status,a.updated,row_number() OVER(PARTITION BY provider ORDER BY received DESC,l.id DESC) AS position,
  count(*) OVER(PARTITION BY provider) AS matches
  FROM assignments a JOIN leads l ON a.lead=l.id WHERE ($1::int=0 OR service=$1)
  AND concat_ws(' ',name,mobile,city,description) ILIKE '%'||$2||'%')
@@ -20,9 +25,15 @@ export function dashboard(search: string, service: number, page: number) {
         [service, search, (page - 1) * 10 + 1, page * 10],
       )
     ).rows;
-    return providers.map((p) => ({
+    const result = providers.map((p) => ({
       ...p,
       leads: leads.filter((l) => l.provider === p.id),
     }));
+    if (!overview) return result;
+    const counts = (
+      await db.query(`SELECT count(*)::int total,count(reason)::int pending,(count(*)-count(reason))::int assigned,
+ count(*) FILTER (WHERE EXISTS (SELECT 1 FROM assignments a WHERE a.lead=l.id AND a.status='converted'))::int converted FROM leads l`)
+    ).rows[0];
+    return { providers: result, counts };
   });
 }

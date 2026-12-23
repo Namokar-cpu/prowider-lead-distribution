@@ -5,10 +5,15 @@ export default function Enquiry() {
   const [message, set] = useState(""),
     [busy, wait] = useState(false);
   return (
-    <section className="small">
-      <small>Customer enquiries</small>
-      <h1>Request a service</h1>
-      <p>Use sample details only. Enquiries appear on the public dashboard.</p>
+    <section className="enquiry">
+      <div className="pitch">
+        <small>Customer enquiries</small>
+        <h1>Request a service</h1>
+        <p>
+          Use sample details only. Enquiries appear on the public dashboard.
+        </p>
+        <div className="truck" role="img" aria-label="Moving truck" />
+      </div>
       <form
         className="card grid"
         onSubmit={async (e) => {
@@ -39,7 +44,7 @@ export default function Enquiry() {
       >
         <label>
           Customer name
-          <input name="name" required maxLength={100} />
+          <input name="name" placeholder="Full name" required maxLength={100} />
         </label>
         <label>
           Mobile number
@@ -53,7 +58,7 @@ export default function Enquiry() {
         </label>
         <label>
           City
-          <input name="city" required maxLength={100} />
+          <input name="city" placeholder="Your city" required maxLength={100} />
         </label>
         <label>
           Service type
@@ -70,7 +75,13 @@ export default function Enquiry() {
         </label>
         <label className="wide">
           What do you need?
-          <textarea rows={5} name="description" maxLength={2000} required />
+          <textarea
+            placeholder="Describe your move and any special requirements"
+            rows={5}
+            name="description"
+            maxLength={2000}
+            required
+          />
         </label>
         <button disabled={busy}>
           {busy ? "Submitting…" : "Submit enquiry →"}

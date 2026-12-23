@@ -78,6 +78,7 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
         .max(3)
         .parse(Number(q.get("service") || 0)),
       id.max(100000).parse(Number(q.get("page") || 1)),
+      q.get("overview") === "1",
     );
   if (key === "POST /api/leads")
     return finish(await submit(JSON.parse(await body(req))));

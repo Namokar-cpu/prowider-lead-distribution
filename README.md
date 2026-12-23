@@ -1,5 +1,17 @@
 # Prowider
 
+![Prowider dashboard](docs/desktop.png)
+
+## Frontend
+
+Open / or /dashboard to see the eight providers and select a service. The diagram represents available capacity, not physical positions. The amber counts show remaining slots. /request-service submits an enquiry. Use synthetic details because leads appear in the common dashboard.
+
+Use the test key to unlock /leads, /agents, /distribution, /reports, /alerts, /settings and /test-tools. The key stays in the current page session until refresh or lock. The public dashboard uses GET /api/dashboard?overview=1 for unique counts. The Next.js /bridge route forwards API requests to NEXT_PUBLIC_API_URL. Copy frontend/.env.example to frontend/.env.local for a local backend. When unset, the bridge defaults to the hosted backend. No secret is required in the frontend configuration.
+
+With both packages installed and the frontend running on localhost port 3000, run node smoke.mjs from frontend for an isolated browser test. It requires Chrome and uses temporary PostgreSQL with simulated delivery.
+
+[Mobile preview](docs/mobile.png) · [Backend API](backend/README.md)
+
 ## Backend setup
 
 Use Node 24 and pnpm 11. Run from the project root.
@@ -13,14 +25,14 @@ pnpm test
 
 Tests start a temporary PostgreSQL server on loopback and use synthetic data. No Neon credentials are required.
 
-For a new checkout copy backend/.env.example to backend/.env. Set DATABASE_URL to the Neon pooled URL, DIRECT_URL to the direct URL for the same database and set WEBHOOK_SECRET and TEST_ACCESS_KEY to different random secrets. Keep both server-side. There is no login. The public dashboard returns contact details, so use synthetic data only. Email delivery is simulated.
+For a new checkout copy backend/.env.example to backend/.env. Set DATABASE_URL to the Neon pooled URL, DIRECT_URL to the direct URL for the same database and set WEBHOOK_SECRET and TEST_ACCESS_KEY to different random secrets. Keep both server-side. There is no login. The public dashboard returns contact details, so use synthetic data only. Email delivery defaults to simulation.
 
 ```powershell
 pnpm db:setup
 pnpm dev
 ```
 
-Setup applies src/db/schema.sql and seeds 8 providers and 3 services without resetting existing quotas. The API listens at http://127.0.0.1:4000/api. Health only checks HTTP availability. The Next.js dashboard refreshes every four seconds.
+Setup applies src/db/schema.sql and seeds 8 providers and 3 services without resetting existing quotas. The API listens at http://127.0.0.1:4000/api. Health only checks HTTP availability. The Next.js dashboard refreshes every five seconds.
 
 ## HTTP API
 
@@ -56,3 +68,4 @@ Each transaction locks the service rotation with FOR NO KEY UPDATE and locks eli
 For a demo without Neon, run pnpm local in backend after installing dependencies and setting TEST_ACCESS_KEY and WEBHOOK_SECRET. This starts PostgreSQL on loopback port 55438 and the API on 4000. Data persists under backend/.local-postgres. The local database password derives from TEST_ACCESS_KEY, so keep this key stable for that cluster. Stop this process before switching to the Neon API on the same port.
 
 In another terminal open frontend and run pnpm install, then pnpm dev. Open http://localhost:3000/dashboard or /request-service. Enter the backend TEST_ACCESS_KEY at /test-tools. Use synthetic data only. For a production build run pnpm build and pnpm start. Set NEXT_PUBLIC_API_URL before building and set FRONTEND_URL on the backend to the exact frontend origin.
+

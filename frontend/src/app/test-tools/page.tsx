@@ -1,13 +1,26 @@
 "use client";
-import { useState } from "react";
-import { api, type Provider } from "../../lib/api";
+import { useState, useEffect } from "react";
+import { api, stamp, type Provider } from "../../lib/api";
+import { useAccess, Gate } from "../../components/Shell";
 type Status = {
+  events: { id: string; created: string; outcome: string }[];
+  deliveryCounts: { status: string; count: number }[];
   pending: { id: number; reason: string }[];
   notifications: { id: number; provider: number; status: string }[];
 };
 export default function Tools() {
-  const [key, set] = useState(""),
-    [status, show] = useState<Status>(),
+  return (
+    <Gate>
+      <Panel />
+    </Gate>
+  );
+}
+function Panel() {
+  const { token: key } = useAccess();
+  useEffect(() => {
+    run();
+  }, [key]);
+  const [status, show] = useState<Status>(),
     [providers, update] = useState<Provider[]>([]),
     [result, log] = useState(""),
     [busy, wait] = useState(false),
@@ -31,7 +44,16 @@ export default function Tools() {
               " pending · " +
               response.filter((r: { error?: string }) => r.error).length +
               " failed"
-            : JSON.stringify(response);
+            : action === "payment"
+              ? Array.isArray(response)
+                ? "Payment applied once. Duplicate ignored."
+                : response.outcome === "success"
+                  ? "Payment accepted. Quota renewed."
+                  : "Payment failed. Quota unchanged."
+              : response.reason ||
+                (action === "retry"
+                  ? "Lead assigned to three providers."
+                  : "Notification status · " + response.status);
       }
       show(await api("/test/status", undefined, key));
       update(await api("/dashboard"));
@@ -46,27 +68,9 @@ export default function Tools() {
     <>
       <small>Developer workspace</small>
       <h1>Test tools</h1>
-      <form
-        className="controls"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run();
-        }}
-      >
-        <input
-          type="password"
-          placeholder="Test access key"
-          aria-label="Test access key"
-          required
-          value={key}
-          onChange={(e) => {
-            set(e.target.value);
-            show(undefined);
-            log("");
-          }}
-        />
-        <button disabled={busy}>{status ? "Refresh" : "Unlock tools"}</button>
-      </form>
+      <button disabled={busy} onClick={() => run()}>
+        Refresh results
+      </button>
       <output>{result}</output>
       {status && (
         <fieldset disabled={busy}>
@@ -143,6 +147,13 @@ export default function Tools() {
               ))}
             </section>
             <section className="card">
+              <div className="controls">
+                {status.deliveryCounts.map((v) => (
+                  <span key={v.status} className="badge">
+                    {v.status} · {v.count}
+                  </span>
+                ))}
+              </div>
               <h2>Notifications to retry ({status.notifications.length})</h2>
               {status.notifications.map((n) => (
                 <p className="row" key={n.id}>
@@ -154,6 +165,15 @@ export default function Tools() {
               ))}
             </section>
           </div>
+          <section className="card">
+            <h2>Payment history</h2>
+            {!status.events.length && <p>No events yet.</p>}
+            {status.events.map((v) => (
+              <p key={v.id}>
+                {stamp(v.created)} · {v.outcome} · {v.id.slice(0, 8)}
+              </p>
+            ))}
+          </section>
         </fieldset>
       )}
     </>

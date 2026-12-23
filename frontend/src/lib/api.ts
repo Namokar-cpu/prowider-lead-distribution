@@ -1,37 +1,59 @@
 export async function api(path: string, data?: object, key?: string) {
-  const res = await fetch(
-    (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api") + path,
-    {
-      method: data ? "POST" : "GET",
-      headers: {
-        "Content-Type": "application/json",
-        ...(key ? { "x-test-key": key } : {}),
-      },
-      body: data ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.timeout(15000),
+  const res = await fetch("/bridge" + path, {
+    method: data ? "POST" : "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(key ? { "x-test-key": key } : {}),
     },
-  );
-  const result = await res.json();
-  if (!res.ok) throw Error(result.error || "Request failed");
-  return result;
+    body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(60000),
+  });
+  if (res.ok && res.headers.get("content-type")?.includes("text/csv"))
+    return res.blob();
+  const r = await res.json();
+  if (!res.ok)
+    throw Error(
+      res.status === 403
+        ? "Check your access key or origin."
+        : r.error || "Request failed",
+    );
+  return r;
 }
+export type Lead = {
+  id: number;
+  name: string;
+  mobile: string;
+  city: string;
+  description: string;
+  service: number;
+  created: string;
+  received: string;
+  status: string;
+  matches: string;
+};
 export type Provider = {
   id: number;
   name: string;
   active: boolean;
   services: number[];
-  total: number;
   remaining: number;
   quota: number;
+  total: number;
   subscribed: boolean;
-  leads: {
-    id: number;
-    name: string;
-    mobile: string;
-    city: string;
-    description: string;
-    service: number;
-    received: string;
-    matches: string;
-  }[];
+  leads: Lead[];
 };
+export const stamp = (s: string) =>
+  new Date(s).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+export const statuses = [
+  "new",
+  "contacted",
+  "interested",
+  "follow-up",
+  "converted",
+  "lost",
+];
