@@ -28,11 +28,16 @@ const links = [
   ["/test-tools", "Test tools", FlaskConical],
   ["/settings", "Settings", Settings2],
 ] as const;
-const Access = createContext({ token: "", setToken: (_key: string) => {} });
+const Access = createContext({
+  checking: true,
+  token: "",
+  setToken: (_key: string) => {},
+});
 export const useAccess = () => useContext(Access);
 export function Gate({ children }: { children: React.ReactNode }) {
-  const { token, setToken } = useAccess();
+  const { token, setToken, checking } = useAccess();
   const [msg, set] = useState("");
+  if (checking) return <p>Checking saved access…</p>;
   if (token) return children;
   return (
     <section className="card gate">
@@ -40,7 +45,8 @@ export function Gate({ children }: { children: React.ReactNode }) {
       <h2>Unlock management tools</h2>
       <p>
         Enter the backend test access key to manage provider records and
-        reports. It stays in this tab’s memory.
+        reports. This browser will remember access for seven days. Lock it in
+        Settings when you finish on a shared device.
       </p>
       <form
         className="controls"
@@ -49,8 +55,8 @@ export function Gate({ children }: { children: React.ReactNode }) {
           const value = String(new FormData(e.currentTarget).get("key")).trim();
           set("Checking…");
           try {
-            await api("/test/status", undefined, value);
-            setToken(value);
+            await api("/session", {}, value);
+            setToken("active");
           } catch (e) {
             set((e as Error).message);
           }
@@ -76,12 +82,53 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname(),
     home = path === "/" || path === "/dashboard";
   const [menu, toggle] = useState(false),
-    [token, setToken] = useState("");
+    [token, update] = useState(""),
+    [checking, check] = useState(true);
+  function setToken(value: string) {
+    if (value) {
+      update("active");
+      return;
+    }
+    fetch("/bridge/session", { method: "DELETE" })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        update("");
+        new BroadcastChannel("prowider-lock").postMessage("lock");
+      })
+      .catch(() => alert("Could not lock this browser. Please retry."));
+  }
+  useEffect(() => {
+    let alive = true;
+    const clear = () => {
+      if (alive) update("");
+    };
+    const channel = new BroadcastChannel("prowider-lock");
+    channel.onmessage = clear;
+    window.addEventListener("access-ended", clear);
+    async function restore() {
+      try {
+        const r = await api("/session");
+        if (alive) update(r.active ? "active" : "");
+      } catch {
+        clear();
+      } finally {
+        if (alive) check(false);
+      }
+    }
+    restore();
+    window.addEventListener("focus", restore);
+    return () => {
+      alive = false;
+      channel.close();
+      window.removeEventListener("focus", restore);
+      window.removeEventListener("access-ended", clear);
+    };
+  }, []);
   useEffect(() => {
     toggle(false);
   }, [path]);
   return (
-    <Access.Provider value={{ token, setToken }}>
+    <Access.Provider value={{ token, setToken, checking }}>
       <div className={home ? "home" : "inner"}>
         <header>
           <Link className="brand" href="/">

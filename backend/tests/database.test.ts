@@ -103,6 +103,26 @@ test("isolated PostgreSQL allocation and recovery", async (t) => {
   const address = app.address();
   assert.ok(address && typeof address === "object");
   const api = "http://127.0.0.1:" + address.port + "/api/";
+  const sessionUrl = api + "session";
+  assert.equal((await fetch(sessionUrl, { method: "POST" })).status, 403);
+  const issue = async () =>
+    (
+      await (
+        await fetch(sessionUrl, {
+          method: "POST",
+          headers: { "x-test-key": "test" },
+        })
+      ).json()
+    ).session;
+  const headers = { "x-session-id": await issue() };
+  assert.equal((await fetch(api + "test/status", { headers })).status, 200);
+  await fetch(sessionUrl, { method: "DELETE", headers });
+  assert.equal((await fetch(api + "test/status", { headers })).status, 403);
+  headers["x-session-id"] = await issue();
+  await pool.query(
+    "UPDATE management_sessions SET expires=now()-interval '1 minute'",
+  );
+  assert.equal((await fetch(api + "test/status", { headers })).status, 403);
   const post = (path: string, data: unknown) =>
     fetch(api + path, {
       method: "POST",

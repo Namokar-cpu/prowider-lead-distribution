@@ -6,7 +6,7 @@
 
 Open / or /dashboard to see the eight providers and select a service. The diagram represents available capacity, not physical positions. The amber counts show remaining slots. /request-service submits an enquiry. Use synthetic details because leads appear in the common dashboard.
 
-Use the test key to unlock /leads, /agents, /distribution, /reports, /alerts, /settings and /test-tools. The key stays in the current page session until refresh or lock. The public dashboard uses GET /api/dashboard?overview=1 for unique counts. The Next.js /bridge route forwards API requests to NEXT_PUBLIC_API_URL. Copy frontend/.env.example to frontend/.env.local for a local backend. When unset, the bridge defaults to the hosted backend. No secret is required in the frontend configuration.
+Use the test key to unlock /leads, /agents, /distribution, /reports, /alerts, /settings and /test-tools. After one unlock, a seven-day HTTP-only session cookie remembers this browser. Use Settings to revoke the session. The public dashboard uses GET /api/dashboard?overview=1 for unique counts. The Next.js /bridge route forwards API requests to NEXT_PUBLIC_API_URL. Copy frontend/.env.example to frontend/.env.local for a local backend. When unset, the bridge defaults to the hosted backend. No secret is required in the frontend configuration.
 
 With both packages installed and the frontend running on localhost port 3000, run node smoke.mjs from frontend for an isolated browser test. It requires Chrome and uses temporary PostgreSQL with simulated delivery.
 

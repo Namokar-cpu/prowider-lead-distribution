@@ -1,3 +1,4 @@
+import { access } from "./middleware/session.ts";
 import { handleJob, configured } from "./jobs.ts";
 import { read, write } from "./modules/operations/index.ts";
 import { Csv } from "./modules/operations/reports.ts";
@@ -8,7 +9,7 @@ import { z } from "zod";
 import { HttpError, transaction } from "./db/index.ts";
 import { submit, retry } from "./modules/allocation/index.ts";
 import { dashboard } from "./modules/providers/index.ts";
-import { matches, subscribe, webhook, sign } from "./modules/payments/index.ts";
+import { subscribe, webhook, sign } from "./modules/payments/index.ts";
 import { deliver, flush, emailStatus } from "./modules/notifications/index.ts";
 
 async function body(req: IncomingMessage) {
@@ -65,6 +66,9 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
       String(req.headers["upstash-signature"] || ""),
       await body(req),
     );
+  if (key === "POST /api/session" || key === "DELETE /api/session")
+    return access(req, key);
+  if (key === "GET /api/session") return { active: await access(req, key) };
   if (key === "GET /api/dashboard")
     return dashboard(
       z
@@ -79,22 +83,13 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
         .parse(Number(q.get("service") || 0)),
       id.max(100000).parse(Number(q.get("page") || 1)),
       q.get("overview") === "1",
-      matches(
-        process.env.TEST_ACCESS_KEY || "",
-        String(req.headers["x-test-key"] || ""),
-      ),
+      (await access(req, key)) === true,
     );
   if (key === "POST /api/leads")
     return finish(await submit(JSON.parse(await body(req))));
   if (key === "POST /api/webhook/payment-success")
     return webhook(await body(req), String(req.headers["x-signature"] || ""));
-  if (
-    !matches(
-      process.env.TEST_ACCESS_KEY || "",
-      String(req.headers["x-test-key"] || ""),
-    )
-  )
-    throw new HttpError(403, "Test key required");
+  if (!(await access(req, key))) throw new HttpError(403, "Test key required");
   if (req.method === "GET" && pathname.startsWith("/api/ops/"))
     return read(pathname.slice(9), q);
   if (key === "GET /api/test/status")

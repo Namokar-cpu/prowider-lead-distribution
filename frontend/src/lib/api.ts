@@ -3,13 +3,15 @@ export async function api(path: string, data?: object, key?: string) {
     method: data ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
-      ...(key ? { "x-test-key": key } : {}),
+      ...(key && path === "/session" ? { "x-test-key": key } : {}),
     },
     body: data ? JSON.stringify(data) : undefined,
     signal: AbortSignal.timeout(60000),
   });
   if (res.ok && res.headers.get("content-type")?.includes("text/csv"))
     return res.blob();
+  if (res.status === 403 && path !== "/session" && key)
+    window.dispatchEvent(new Event("access-ended"));
   const r = await res.json();
   if (!res.ok)
     throw Error(

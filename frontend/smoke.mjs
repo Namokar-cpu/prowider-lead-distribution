@@ -39,11 +39,19 @@ try {
   const context = await b.newContext({
     viewport: { width: 1366, height: 800 },
   });
+  let session = "";
   await context.route("**/bridge/**", async (route) => {
     const url = route.request().url().split("/bridge/")[1];
     const response = await route.fetch({
+      headers: { ...route.request().headers(), "x-session-id": session },
       url: "http://127.0.0.1:" + app.address().port + "/api/" + url,
     });
+    if (
+      url === "session" &&
+      route.request().method() !== "GET" &&
+      response.ok()
+    )
+      session = (await response.json()).session || "";
     await route.fulfill({ response });
   });
   const p = await context.newPage();
