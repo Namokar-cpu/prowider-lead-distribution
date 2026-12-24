@@ -103,6 +103,31 @@ test("isolated PostgreSQL allocation and recovery", async (t) => {
   const address = app.address();
   assert.ok(address && typeof address === "object");
   const api = "http://127.0.0.1:" + address.port + "/api/";
+  if (process.env.NEON_INTEGRATION !== "1") {
+    await migrate(process.env.DATABASE_URL, true);
+    const before = (await pool.query("select count(*) from leads")).rows;
+    const response = await fetch(api + "demo/leads", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).providers.length, 3);
+    assert.equal((await fetch(api + "demo/ops/leads")).status, 200);
+    assert.equal((await fetch(api + "demo/session")).status, 404);
+    assert.equal((await fetch(api + "ops/leads")).status, 403);
+    assert.deepEqual(
+      (await pool.query("select count(*) from leads")).rows,
+      before,
+    );
+    assert.equal(
+      (
+        await pool.query(
+          "select * from prowider_demo.notifications where status='simulated'",
+        )
+      ).rowCount,
+      3,
+    );
+  }
   const sessionUrl = api + "session";
   assert.equal((await fetch(sessionUrl, { method: "POST" })).status, 403);
   const issue = async () =>

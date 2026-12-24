@@ -6,7 +6,7 @@ import { limiter } from "./middleware/limit.ts";
 import { createServer, type IncomingMessage } from "node:http";
 import { randomUUID, randomInt } from "node:crypto";
 import { z } from "zod";
-import { HttpError, transaction } from "./db/index.ts";
+import { demo, HttpError, transaction } from "./db/index.ts";
 import { submit, retry } from "./modules/allocation/index.ts";
 import { dashboard } from "./modules/providers/index.ts";
 import { subscribe, webhook, sign } from "./modules/payments/index.ts";
@@ -37,7 +37,13 @@ const service = id.max(3);
 async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
   if (!req.url?.startsWith("/") || req.url.startsWith("//"))
     throw new HttpError(400, "Invalid path");
-  const { pathname, searchParams: q } = new URL("http://localhost" + req.url);
+  let { pathname, searchParams: q } = new URL("http://localhost" + req.url);
+  const preview = demo.getStore() === true;
+  if (preview) {
+    pathname = pathname.replace(/^\/api\/demo\//, "/api/");
+    if (!/^\/api\/(dashboard|leads|ops\/[a-z]+|test\/[a-z]+)$/.test(pathname))
+      throw new HttpError(404, "Unknown demo route");
+  }
   if (pathname !== "/api/health") limit(req, pathname);
   if (
     req.method === "POST" &&
@@ -83,19 +89,20 @@ async function route(req: IncomingMessage, limit: ReturnType<typeof limiter>) {
         .parse(Number(q.get("service") || 0)),
       id.max(100000).parse(Number(q.get("page") || 1)),
       q.get("overview") === "1",
-      (await access(req, key)) === true,
+      preview || (await access(req, key)) === true,
     );
   if (key === "POST /api/leads")
-    return finish(await submit(JSON.parse(await body(req))));
+    return finish(await submit(JSON.parse(await body(req)), preview));
   if (key === "POST /api/webhook/payment-success")
     return webhook(await body(req), String(req.headers["x-signature"] || ""));
-  if (!(await access(req, key))) throw new HttpError(403, "Test key required");
+  if (!preview && !(await access(req, key)))
+    throw new HttpError(403, "Test key required");
   if (req.method === "GET" && pathname.startsWith("/api/ops/"))
     return read(pathname.slice(9), q);
   if (key === "GET /api/test/status")
     return transaction(async (db) => ({
-      email: emailStatus(),
-      schedulerConfigured: configured(),
+      email: preview ? { mode: "simulate" } : emailStatus(),
+      schedulerConfigured: !preview && configured(),
       deliveryCounts: (
         await db.query(
           "SELECT status,count(*)::int AS count FROM notifications GROUP BY status ORDER BY status",
@@ -194,7 +201,10 @@ export function createApp() {
       return;
     }
     try {
-      const result = await route(req, limit);
+      const result = await demo.run(
+        req.url?.startsWith("/api/demo/") === true,
+        () => route(req, limit),
+      );
       if (result instanceof Csv) {
         res.setHeader("Content-Type", "text/csv; charset=utf-8");
         res.setHeader(

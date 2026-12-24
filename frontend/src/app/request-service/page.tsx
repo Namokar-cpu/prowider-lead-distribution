@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
 import { api } from "../../lib/api";
+import { useAccess } from "../../components/Shell";
 export default function Enquiry() {
+  const { token } = useAccess();
   const [message, set] = useState(""),
     [busy, wait] = useState(false);
   return (
@@ -23,10 +25,14 @@ export default function Enquiry() {
           wait(true);
           set("");
           try {
-            const result = await api("/leads", {
-              ...data,
-              service: Number(data.service),
-            });
+            const result = await api(
+              "/leads",
+              {
+                ...data,
+                service: Number(data.service),
+              },
+              token,
+            );
             set(
               "Enquiry #" +
                 result.id +

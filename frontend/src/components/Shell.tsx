@@ -35,10 +35,13 @@ const Access = createContext({
 });
 export const useAccess = () => useContext(Access);
 export function Gate({ children }: { children: React.ReactNode }) {
-  const { token, setToken, checking } = useAccess();
+  const { checking } = useAccess();
+  if (checking) return <p>Loading workspace…</p>;
+  return children;
+}
+export function PrivateAccess() {
+  const { setToken } = useAccess();
   const [msg, set] = useState("");
-  if (checking) return <p>Checking saved access…</p>;
-  if (token) return children;
   return (
     <section className="card gate">
       <KeyRound />
@@ -82,7 +85,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname(),
     home = path === "/" || path === "/dashboard";
   const [menu, toggle] = useState(false),
-    [token, update] = useState(""),
+    [token, update] = useState("demo"),
     [checking, check] = useState(true);
   function setToken(value: string) {
     if (value) {
@@ -92,7 +95,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     fetch("/bridge/session", { method: "DELETE" })
       .then((r) => {
         if (!r.ok) throw Error();
-        update("");
+        update("demo");
         new BroadcastChannel("prowider-lock").postMessage("lock");
       })
       .catch(() => alert("Could not lock this browser. Please retry."));
@@ -100,7 +103,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let alive = true;
     const clear = () => {
-      if (alive) update("");
+      if (alive) update("demo");
     };
     const channel = new BroadcastChannel("prowider-lock");
     channel.onmessage = clear;
@@ -108,7 +111,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     async function restore() {
       try {
         const r = await api("/session");
-        if (alive) update(r.active ? "active" : "");
+        if (alive) update(r.active ? "active" : "demo");
       } catch {
         clear();
       } finally {
@@ -173,7 +176,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {menu ? <X /> : <Menu />}
           </button>
         </header>
-        <main>{children}</main>
+        <main key={token}>
+          {!home && token === "demo" && (
+            <p>Public demo · Changes are shared. Use sample data only.</p>
+          )}
+          {children}
+        </main>
       </div>
     </Access.Provider>
   );

@@ -25,6 +25,7 @@ process.env.DATABASE_URL =
 try {
   const { migrate, pool } = await import("./db/index.ts");
   await migrate(process.env.DATABASE_URL);
+  await migrate(process.env.DATABASE_URL, true);
   const { createApp } = await import("./app.ts");
   const server = createApp().listen(
     Number(process.env.PORT || 4000),

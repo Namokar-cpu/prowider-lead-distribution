@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Download, ChevronRight, X } from "lucide-react";
 import { api, statuses, stamp } from "../lib/api";
-import { Gate, useAccess } from "./Shell";
+import { Gate, useAccess, PrivateAccess } from "./Shell";
 type Item = Record<string, any>;
 const pages: Record<string, string> = {
   agents: "Providers",
@@ -523,9 +523,16 @@ function Workspace() {
             <Link href="/test-tools" className="action">
               Test tools
             </Link>
-            <button className="dark" onClick={() => setToken("")}>
-              Lock management tools
-            </button>
+            {token === "demo" ? (
+              <details>
+                <summary>Private workspace</summary>
+                <PrivateAccess />
+              </details>
+            ) : (
+              <button className="dark" onClick={() => setToken("")}>
+                Lock management tools
+              </button>
+            )}
           </div>
         </section>
       )}

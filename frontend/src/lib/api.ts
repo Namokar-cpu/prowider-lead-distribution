@@ -1,5 +1,7 @@
 export async function api(path: string, data?: object, key?: string) {
-  const res = await fetch("/bridge" + path, {
+  const prefix =
+    path === "/session" || key === "active" ? "/bridge" : "/bridge/demo";
+  const res = await fetch(prefix + path, {
     method: data ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",

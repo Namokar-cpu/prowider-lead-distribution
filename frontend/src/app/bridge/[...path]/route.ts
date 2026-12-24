@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname.slice("/bridge".length);
   if (
-    !/^\/(session|dashboard|ready|leads|ops\/[a-z]+|test\/[a-z]+)$/.test(path)
+    !/^\/(session|(?:demo\/)?(?:dashboard|ready|leads|ops\/[a-z]+|test\/[a-z]+))$/.test(
+      path,
+    )
   )
     return new Response(null, { status: 404 });
   if (

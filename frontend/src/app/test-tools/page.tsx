@@ -56,7 +56,7 @@ function Panel() {
                   : "Notification status · " + response.status);
       }
       show(await api("/test/status", undefined, key));
-      update(await api("/dashboard"));
+      update(await api("/dashboard", undefined, key));
       log(message);
     } catch (e) {
       log((e as Error).message);
@@ -75,8 +75,10 @@ function Panel() {
       {status && (
         <fieldset disabled={busy}>
           <p>
-            These actions change the connected database. Successful payments
-            reset the selected provider’s quota.
+            {key === "demo"
+              ? "These actions affect the shared demo only."
+              : "These actions change the connected database."}{" "}
+            Successful payments reset the selected provider’s quota.
           </p>
           <div className="grid">
             <section className="card">
