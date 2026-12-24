@@ -1,4 +1,8 @@
-# Backend operation
+# Prowider backend
+
+[Open the public demo](https://prowider-leads.onrender.com/) or follow the [local setup guide](../README.md#run-locally).
+
+The website opens in a shared demo with simulated email delivery. Its dashboard, leads, operations and test tools use the `/api/demo` prefix and the separate `prowider_demo` schema. For example, GET /api/demo/ops/leads lists sample enquiries without a key. The access requirements below apply to the standard /api routes. Signed webhooks and scheduled jobs are separate from the public demo.
 
 Use Node 24 and pnpm. In backend run pnpm install, pnpm db:setup and pnpm start. GET /api/ready checks PostgreSQL availability. The shared dashboard is public and displays contact data. Use synthetic records for the assessment.
 
@@ -15,7 +19,7 @@ GET /api/test/status includes email.mode, email.configured and deliveryCounts. C
 
 1. From backend run pnpm install, pnpm typecheck and pnpm test. Apply pnpm db:setup once per database and again for schema changes. Use DIRECT_URL for setup and the matching pooled DATABASE_URL at runtime. The existing Neon database has already been initialized.
 2. Connect a Git repository containing render.yaml at its root as a Render Blueprint. It builds the backend directory only. Set DATABASE_URL and FRONTEND_URL in Render. FRONTEND_URL must be an HTTPS origin without a trailing slash, path or query. Use the final frontend origin when available. Set NEXT_PUBLIC_API_URL in the frontend to the deployed service URL ending in /api.
-3. The blueprint generates separate test and webhook keys. Keep both private. Give the evaluator the test key separately. The service uses the assigned PORT, listens on all interfaces in production and checks /api/ready. The public demo defaults to simulated email to prevent external sends from generated traffic. For live delivery configure the email settings above separately in Render.
+3. The blueprint generates separate test and webhook keys. Keep both private. Reviewers can use the public demo without a key. The service uses the assigned PORT, listens on all interfaces in production and checks /api/ready. The public demo defaults to simulated email to prevent external sends from generated traffic. For live delivery configure the email settings above separately in Render.
 4. Check GET /api/health, GET /api/ready and GET /api/dashboard. Confirm /api/test/status returns 403 without the key. Use only synthetic enquiries on this public dashboard. A browser origin check does not restrict direct API clients.
 5. The limiter tracks each client per server process in one-minute windows. TRUST_PROXY=1 relies on a trusted reverse proxy appending the client address as the rightmost X-Forwarded-For entry. Keep it off for direct access. Limits reset on restart and are independent across instances. Use a shared limiter before scaling out.
 
@@ -45,7 +49,7 @@ Per minute per client the limits are 30 public lead submissions, 6 test generati
 
 ## Operations API
 
-All /api/ops routes require x-test-key. Never put it into a public environment variable. This shared key provides administrative access across all providers. It does not identify individual users. Use synthetic data on the public dashboard. Run pnpm db:setup before deploying this version to install the additive operations schema. Audit, allocation explanations and alerts begin at installation. They are not reconstructed for older assignments.
+Standard /api/ops routes require x-test-key or a valid management session. Never put it into a public environment variable. This shared key provides administrative access across all providers. It does not identify individual users. Use synthetic data on the public dashboard. Run pnpm db:setup before deploying this version to install the additive operations schema. Audit, allocation explanations and alerts begin at installation. They are not reconstructed for older assignments.
 
 ### GET /api/ops routes
 
